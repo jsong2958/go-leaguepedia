@@ -3,15 +3,17 @@ package client
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
-	"os"
 	"net/url"
+	"os"
 )
 
 type Client struct {
 	httpClient *http.Client
 	baseURL    string
-	token      string
+	loginresp  string
 }
 
 type TokenResponse struct {
@@ -31,7 +33,7 @@ func NewClient() (*Client, error) {
 	}
 	defer resp.Body.Close()
 
-	token, err := getToken(resp)
+	token, err := fetchToken(resp)
 	if err != nil {
 		return nil, err
 	}
@@ -44,15 +46,42 @@ func NewClient() (*Client, error) {
 	client := &Client{
 		httpClient: &http.Client{},
 		baseURL:    "https://lol.fandom.com/api.php",
-		token:      url.QueryEscape(token),
 	}
 
-
+	err = client.startClientLogin(username, password, token)
+	if err != nil {
+		return nil, err
+	}
 
 	return client, nil
 }
 
-func 
+func (client *Client) startClientLogin(username string, password string, token string) error {
+	data := url.Values{
+		"action":         {"clientlogin"},
+		"format":         {"json"},
+		"loginreturnurl": {"http://127.0.0.1:5000/"},
+		"logintoken":     {token},
+		"username":       {username},
+		"password":       {password},
+	}
+
+	resp, err := http.PostForm(client.baseURL, data)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return err
+	}
+
+	fmt.Println(token)
+	client.loginresp = string(body)
+
+	return nil
+}
 
 func getLogin() (string, string, error) {
 	var username string
@@ -74,7 +103,7 @@ func getLogin() (string, string, error) {
 	return username, password, nil
 }
 
-func getToken(resp *http.Response) (string, error) {
+func fetchToken(resp *http.Response) (string, error) {
 	var tokenResponse TokenResponse
 
 	err := json.NewDecoder(resp.Body).Decode(&tokenResponse)
@@ -82,5 +111,5 @@ func getToken(resp *http.Response) (string, error) {
 		return "", err
 	}
 
-	return tokenResponse.Query.Tokens.LoginToken, nil
+	return url.QueryEscape(tokenResponse.Query.Tokens.LoginToken), nil
 }
