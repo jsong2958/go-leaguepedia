@@ -3,9 +3,9 @@ package client
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"os"
 )
@@ -13,7 +13,6 @@ import (
 type Client struct {
 	httpClient *http.Client
 	baseURL    string
-	loginresp  string
 }
 
 type TokenResponse struct {
@@ -25,9 +24,27 @@ type TokenResponse struct {
 	}
 }
 
-func NewClient() (*Client, error) {
+type LoginResponse struct {
+	Login struct {
+		Lguserid   int    `json:"lguserid"`
+		Result     string `json:"result"`
+		Lgusername string `json:"lgusername"`
+		Reason     string `json:"reason"`
+	} `json:"login"`
+}
 
-	resp, err := http.Get("https://lol.fandom.com/api.php?action=query&meta=tokens&type=login&format=json")
+func NewClient() (*Client, error) {
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		return nil, err
+	}
+
+	client := &Client{
+		httpClient: &http.Client{Jar: jar},
+		baseURL:    "https://lol.fandom.com/api.php",
+	}
+
+	resp, err := client.httpClient.Get("https://lol.fandom.com/api.php?action=query&meta=tokens&type=login&format=json")
 	if err != nil {
 		return nil, err
 	}
@@ -43,11 +60,6 @@ func NewClient() (*Client, error) {
 		return nil, err
 	}
 
-	client := &Client{
-		httpClient: &http.Client{},
-		baseURL:    "https://lol.fandom.com/api.php",
-	}
-
 	err = client.startClientLogin(username, password, token)
 	if err != nil {
 		return nil, err
@@ -58,27 +70,29 @@ func NewClient() (*Client, error) {
 
 func (client *Client) startClientLogin(username string, password string, token string) error {
 	data := url.Values{
-		"action":         {"clientlogin"},
-		"format":         {"json"},
-		"loginreturnurl": {"http://127.0.0.1:5000/"},
-		"logintoken":     {token},
-		"username":       {username},
-		"password":       {password},
+		"action":     {"login"},
+		"format":     {"json"},
+		"lgtoken":    {token},
+		"lgname":     {username},
+		"lgpassword": {password},
 	}
 
-	resp, err := http.PostForm(client.baseURL, data)
+	resp, err := client.httpClient.PostForm(client.baseURL, data)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
+	var loginResponse LoginResponse
+	err = json.NewDecoder(resp.Body).Decode(&loginResponse)
 	if err != nil {
 		return err
 	}
 
-	fmt.Println(token)
-	client.loginresp = string(body)
+	result := loginResponse.Login.Result
+	if result != "Success" {
+		return errors.New("Failed: " + loginResponse.Login.Reason)
+	}
 
 	return nil
 }
@@ -111,5 +125,19 @@ func fetchToken(resp *http.Response) (string, error) {
 		return "", err
 	}
 
-	return url.QueryEscape(tokenResponse.Query.Tokens.LoginToken), nil
+	return tokenResponse.Query.Tokens.LoginToken, nil
+}
+
+func (client *Client) get(url string) ([]byte, error) {
+	resp, err := client.httpClient.Get(url)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, errors.New("Unexpected status: " + resp.Status)
+	}
+
+	return io.ReadAll(resp.Body)
 }
