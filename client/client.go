@@ -12,7 +12,6 @@ import (
 
 type Client struct {
 	httpClient *http.Client
-	baseURL    string
 }
 
 type TokenResponse struct {
@@ -41,7 +40,6 @@ func NewClient() (*Client, error) {
 
 	client := &Client{
 		httpClient: &http.Client{Jar: jar},
-		baseURL:    "https://lol.fandom.com/api.php",
 	}
 
 	resp, err := client.httpClient.Get("https://lol.fandom.com/api.php?action=query&meta=tokens&type=login&format=json")
@@ -77,7 +75,7 @@ func (client *Client) startClientLogin(username string, password string, token s
 		"lgpassword": {password},
 	}
 
-	resp, err := client.httpClient.PostForm(client.baseURL, data)
+	resp, err := client.httpClient.PostForm("https://lol.fandom.com/api.php", data)
 	if err != nil {
 		return err
 	}
@@ -128,16 +126,16 @@ func fetchToken(resp *http.Response) (string, error) {
 	return tokenResponse.Query.Tokens.LoginToken, nil
 }
 
-func (client *Client) get(url string) ([]byte, error) {
+func (client *Client) get(url string) (io.Reader, error) {
 	resp, err := client.httpClient.Get(url)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
 		return nil, errors.New("Unexpected status: " + resp.Status)
 	}
 
-	return io.ReadAll(resp.Body)
+	return resp.Body, nil
 }

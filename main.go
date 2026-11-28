@@ -8,12 +8,15 @@ import (
 )
 
 func main() {
-	fmt.Println("hi")
-
-	client, err := client.NewClient()
+	c, err := client.NewClient()
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	fmt.Println(client)
+	team, err := c.GetTeam("Gen.G")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	fmt.Println(team)
 }

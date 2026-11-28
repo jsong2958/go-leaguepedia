@@ -1,4 +1,4 @@
-package models
+package client
 
 type Player struct {
 }
