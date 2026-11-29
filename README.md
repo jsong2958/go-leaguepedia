@@ -21,10 +21,10 @@ set LEAGUEPEDIA_PASSWORD=bot_password
 package main
 
 import (
-	"fmt"
-	"log"
+  "fmt"
+  "log"
 
-	"github.com/jsong2958/go-leaguepedia/client"
+  "github.com/jsong2958/go-leaguepedia/client"
 )
 
 func main() {
@@ -32,12 +32,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-
+	
 	team, err := c.GetTeam("Gen.G") // Fetches data about the team "Gen.G"
 	if err != nil {
 		log.Fatal(err)
 	}
-
+	
 	fmt.Printf("%+v\n", team)
 }
 ```
@@ -46,10 +46,10 @@ Output:
 
 ```json
 {
-    "Name": "Gen.G",
-    "Short": "GEN",
-    "Region": "Korea",
-    "IsDisbanded": "0", // False
-    "RenamedTo": ""
+	"Name": "Gen.G",
+	"Short": "GEN",
+	"Region": "Korea",
+	"IsDisbanded": "0", // False
+	"RenamedTo": ""
 }
 ```
