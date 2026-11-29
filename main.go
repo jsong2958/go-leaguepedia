@@ -18,5 +18,12 @@ func main() {
 		log.Fatal(err)
 	}
 
-	fmt.Println(team)
+	fmt.Printf("%+v\n", team)
+
+	teams, err := c.GetTeams("Gen.G", "T1", "Los Ratones")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	fmt.Println(teams)
 }

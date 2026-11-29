@@ -1,8 +1,13 @@
 package client
 
 import (
+	"encoding/json"
 	"net/url"
 )
+
+type Model interface {
+	Team
+}
 
 type Response[T any] struct {
 	CargoQuery []CargoQuery[T] `json:"cargoquery"`
@@ -24,7 +29,47 @@ type Query struct {
 	Offset  string
 }
 
-func (q Query) BuildURL() (string, error) {
+func (client *Client) decodeResponse[T Model](query Query) (T, error) {
+	url, err := query.buildURL()
+	if err != nil {
+		return T{}, err
+	}
+
+	body, err := client.get(url)
+	if err != nil {
+		return T{}, err
+	}
+
+	var response Response[T]
+	err = json.NewDecoder(body).Decode(&response)
+	if err != nil {
+		return T{}, err
+	}
+
+	return response.CargoQuery[0].Title, nil
+}
+
+func (client *Client) getResponse[T Model](query Query) (Response[T], error) {
+	url, err := query.buildURL()
+	if err != nil {
+		return Response[T]{}, err
+	}
+
+	body, err := client.get(url)
+	if err != nil {
+		return Response[T]{}, err
+	}
+
+	var response Response[T]
+	err = json.NewDecoder(body).Decode(&response)
+	if err != nil {
+		return Response[T]{}, err
+	}
+
+	return response, nil
+}
+
+func (q Query) buildURL() (string, error) {
 	baseURL, err := url.Parse("https://lol.fandom.com/api.php")
 	if err != nil {
 		return "", err

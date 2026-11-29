@@ -1,8 +1,8 @@
 package client
 
 import (
-	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 type Team struct {
@@ -14,27 +14,40 @@ type Team struct {
 }
 
 func (client *Client) GetTeam(name string) (Team, error) {
-	query := Query{
+	whereQuery := fmt.Sprintf("Teams.Name='%s'", name)
+	query := newQuery(whereQuery)
+
+	return client.decodeResponse(query)
+}
+
+func (client *Client) GetTeams(names ...string) (map[string]Team, error) {
+	conditions := make([]string, len(names))
+	for i, name := range names {
+		conditions[i] = fmt.Sprintf("Teams.Name='%s'", name)
+	}
+
+	whereQuery := strings.Join(conditions, " OR ")
+	query := newQuery(whereQuery)
+
+	response, err := client.getResponse(query)
+	if err != nil {
+		return nil, err
+	}
+
+	teamMap := make(map[string]Team)
+	for _, team := range response.CargoQuery {
+		teamName := team.Title.Name
+
+		teamMap[teamName] = team.Title
+	}
+
+	return teamMap, nil
+}
+
+func newQuery(whereQuery string) Query {
+	return Query{
 		Tables: "Teams",
-		Fields: "Name,Location,IsDisbanded,RenamedTo",
-		Where:  fmt.Sprintf("Teams.Name='%s'", name),
+		Fields: "Name,Short,Region,IsDisbanded,RenamedTo",
+		Where:  whereQuery,
 	}
-
-	url, err := query.BuildURL()
-	if err != nil {
-		return Team{}, err
-	}
-
-	body, err := client.get(url)
-	if err != nil {
-		return Team{}, err
-	}
-
-	var response Response[Team]
-	err = json.NewDecoder(body).Decode(&response)
-	if err != nil {
-		return Team{}, err
-	}
-
-	return response.CargoQuery[0].Title, nil //make this into a helper function in cargo.go
 }
